@@ -1,0 +1,35 @@
+name: Baseline Security Hygiene Check
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repo-hygiene:
+    name: Run HarbourShield Quick Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run local secret & .env hygiene scan
+        run: |
+          python3 scripts/quick_security_audit.py --path . --json audit-report.json
+
+      - name: Upload audit report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-security-audit-report
+          path: audit-report.json
+          retention-days: 14
