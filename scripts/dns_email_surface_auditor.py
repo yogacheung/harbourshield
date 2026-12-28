@@ -93,12 +93,16 @@ def _score_findings(findings: List[Dict[str, Any]]) -> Tuple[int, str]:
     return score, rating
 
 
-def _dns_query(name: str, rtype: str, timeout: int = 8) -> List[str]:
+def _dns_query(name: str, rtype: str, timeout: int = 8, nameserver: Optional[str] = None) -> List[str]:
     dig_path = shutil.which("dig")
     if dig_path:
         try:
+            cmd = [dig_path]
+            if nameserver:
+                cmd.append(f"@{nameserver.lstrip('@')}")
+            cmd.extend(["+time=4", "+tries=1", "+short", rtype, name])
             proc = subprocess.run(
-                [dig_path, "+time=4", "+tries=1", "+short", rtype, name],
+                cmd,
                 capture_output=True,
                 text=True,
                 timeout=timeout,
@@ -142,6 +146,7 @@ def _count_spf_lookups(
     visited: Optional[set] = None,
     depth: int = 0,
     budget: Optional[List[int]] = None,
+    nameserver: Optional[str] = None,
 ) -> int:
     if visited is None:
         visited = set()
@@ -168,18 +173,18 @@ def _count_spf_lookups(
                 if inc_domain and inc_domain not in visited and budget[0] > 0:
                     visited.add(inc_domain)
                     budget[0] -= 1
-                    sub_txts = [r for r in _dns_query(inc_domain, "TXT") if r.lower().startswith("v=spf1")]
+                    sub_txts = [r for r in _dns_query(inc_domain, "TXT", nameserver=nameserver) if r.lower().startswith("v=spf1")]
                     if sub_txts:
-                        lookups += _count_spf_lookups(sub_txts[0], visited, depth + 1, budget)
+                        lookups += _count_spf_lookups(sub_txts[0], visited, depth + 1, budget, nameserver=nameserver)
             elif t.startswith("redirect="):
                 lookups += 1
                 red_domain = t.split("=", 1)[1]
                 if red_domain and red_domain not in visited and budget[0] > 0:
                     visited.add(red_domain)
                     budget[0] -= 1
-                    sub_txts = [r for r in _dns_query(red_domain, "TXT") if r.lower().startswith("v=spf1")]
+                    sub_txts = [r for r in _dns_query(red_domain, "TXT", nameserver=nameserver) if r.lower().startswith("v=spf1")]
                     if sub_txts:
-                        lookups += _count_spf_lookups(sub_txts[0], visited, depth + 1, budget)
+                        lookups += _count_spf_lookups(sub_txts[0], visited, depth + 1, budget, nameserver=nameserver)
     return lookups
 
 
@@ -200,7 +205,11 @@ def _fingerprint_mx(mx_records: List[str]) -> str:
     return "Custom / Other" if mx_records else "None"
 
 
-def run_dns_audit(domain: str, custom_dkim_selectors: Optional[List[str]] = None) -> Dict[str, Any]:
+def run_dns_audit(
+    domain: str,
+    custom_dkim_selectors: Optional[List[str]] = None,
+    nameserver: Optional[str] = None,
+) -> Dict[str, Any]:
     clean_domain = (
         domain.strip()
         .lower()
@@ -222,11 +231,11 @@ def run_dns_audit(domain: str, custom_dkim_selectors: Optional[List[str]] = None
         }
 
     # 1. MX & Provider
-    mx_records = _dns_query(clean_domain, "MX")
+    mx_records = _dns_query(clean_domain, "MX", nameserver=nameserver)
     mail_provider = _fingerprint_mx(mx_records)
 
     # 2. SPF
-    root_txt = _dns_query(clean_domain, "TXT")
+    root_txt = _dns_query(clean_domain, "TXT", nameserver=nameserver)
     spf_records = [r for r in root_txt if r.lower().startswith("v=spf1")]
     spf_info: Dict[str, Any] = {
         "records": spf_records,
@@ -283,7 +292,7 @@ def run_dns_audit(domain: str, custom_dkim_selectors: Optional[List[str]] = None
                 )
             )
 
-        lookups = _count_spf_lookups(spf)
+        lookups = _count_spf_lookups(spf, nameserver=nameserver)
         spf_info["dns_lookups"] = lookups
         if lookups > 10:
             findings.append(
@@ -298,7 +307,7 @@ def run_dns_audit(domain: str, custom_dkim_selectors: Optional[List[str]] = None
             )
 
     # 3. DMARC
-    dmarc_txt = _dns_query(f"_dmarc.{clean_domain}", "TXT")
+    dmarc_txt = _dns_query(f"_dmarc.{clean_domain}", "TXT", nameserver=nameserver)
     dmarc_records = [r for r in dmarc_txt if r.lower().startswith("v=dmarc1")]
     dmarc_info: Dict[str, Any] = {"record": dmarc_records[0] if dmarc_records else None, "tags": {}}
     if not dmarc_records:
@@ -349,7 +358,7 @@ def run_dns_audit(domain: str, custom_dkim_selectors: Optional[List[str]] = None
     found_dkim: List[Dict[str, str]] = []
     for sel in selectors:
         time.sleep(0.08)
-        rec = _dns_query(f"{sel}._domainkey.{clean_domain}", "TXT")
+        rec = _dns_query(f"{sel}._domainkey.{clean_domain}", "TXT", nameserver=nameserver)
         dkim_hits = [r for r in rec if "v=dkim1" in r.lower() or "p=" in r.lower()]
         if dkim_hits:
             found_dkim.append({"selector": sel, "record_preview": dkim_hits[0][:96]})
@@ -366,7 +375,7 @@ def run_dns_audit(domain: str, custom_dkim_selectors: Optional[List[str]] = None
         )
 
     # 5. CAA
-    caa_records = _dns_query(clean_domain, "CAA")
+    caa_records = _dns_query(clean_domain, "CAA", nameserver=nameserver)
     if not caa_records:
         findings.append(
             _make_finding(
@@ -381,8 +390,8 @@ def run_dns_audit(domain: str, custom_dkim_selectors: Optional[List[str]] = None
         )
 
     # 6. MTA-STS & TLS-RPT
-    mta_sts = _dns_query(f"_mta-sts.{clean_domain}", "TXT")
-    tls_rpt = _dns_query(f"_smtp._tls.{clean_domain}", "TXT")
+    mta_sts = _dns_query(f"_mta-sts.{clean_domain}", "TXT", nameserver=nameserver)
+    tls_rpt = _dns_query(f"_smtp._tls.{clean_domain}", "TXT", nameserver=nameserver)
     if not any("v=stsv1" in r.lower() for r in mta_sts):
         findings.append(
             _make_finding(
@@ -409,8 +418,8 @@ def run_dns_audit(domain: str, custom_dkim_selectors: Optional[List[str]] = None
         )
 
     # 7. DNSSEC (DS record) & BIMI
-    ds_records = _dns_query(clean_domain, "DS")
-    bimi_records = _dns_query(f"default._bimi.{clean_domain}", "TXT")
+    ds_records = _dns_query(clean_domain, "DS", nameserver=nameserver)
+    bimi_records = _dns_query(f"default._bimi.{clean_domain}", "TXT", nameserver=nameserver)
     if not ds_records:
         findings.append(
             _make_finding(
@@ -495,12 +504,16 @@ def main() -> int:
         "--dkim-selectors",
         help="Comma-separated additional DKIM selectors to probe (e.g., s2026,mktg).",
     )
+    parser.add_argument(
+        "--nameserver",
+        help="Optional DNS resolver IP/host to bypass stale local ISP cache (e.g., 1.1.1.1 or 8.8.8.8).",
+    )
     parser.add_argument("--json", dest="json_out", help="Optional output path for JSON report.")
     parser.add_argument("--markdown", dest="md_out", help="Optional output path for Markdown report.")
     args = parser.parse_args()
 
     custom = [s.strip() for s in args.dkim_selectors.split(",") if s.strip()] if args.dkim_selectors else None
-    report = run_dns_audit(args.domain, custom_dkim_selectors=custom)
+    report = run_dns_audit(args.domain, custom_dkim_selectors=custom, nameserver=args.nameserver)
     print_console(report)
 
     if args.json_out:
