@@ -106,6 +106,23 @@ python3 scripts/quick_security_audit.py --path ./my-project
 python3 scripts/quick_security_audit.py --url https://example.com --domain example.com --path . --json report.json
 ```
 
+### Additional Open-Source Diagnostic Tools Included (`scripts/`)
+
+| Script | Purpose | Key Read-Only Checks |
+| :--- | :--- | :--- |
+| `scripts/advanced_web_tls_auditor.py` | WAF-Safe Web & TLS Auditor | TLS 1.2/1.3 & cipher strength, cert expiry, HTTP→HTTPS redirect, HSTS `max-age`, deep CSP weakness audit, cookie flags (`Secure`/`HttpOnly`/`SameSite`), `security.txt`, polite request pacing (optional `--active-probes` for CORS/TRACE) |
+| `scripts/dns_email_surface_auditor.py` | Email & Domain Anti-Spoofing Auditor | Deep SPF parser + RFC 7208 10-lookup counter, DMARC policy/reporting tags, DKIM selector probing, MX provider fingerprinting, CAA, MTA-STS, TLS-RPT, DNSSEC |
+
+```bash
+# Deep Web & TLS audit (WAF-safe passive mode by default)
+python3 scripts/advanced_web_tls_auditor.py --url https://example.com --markdown web_audit.md
+
+# Deep Email & DNS anti-spoofing audit
+python3 scripts/dns_email_surface_auditor.py --domain example.com --markdown dns_audit.md
+```
+
+> **Enterprise & Retainer Capabilities:** Full unified diagnostic orchestration, IaC/CI-CD/CycloneDX SBOM auditing, OpenAPI OWASP API Top 10 contract auditing, PTES/OWASP WSTG manual penetration testing, and 24/7 Daily/Weekly/Monthly Server & WordPress Integrity Monitoring are delivered as part of HarbourShield Cyber Advisory's commercial client engagements.
+
 > **Authorization Notice:** Only run network/domain checks against systems you own or have explicit written permission to assess.
 
 ---
