@@ -1,6 +1,6 @@
 # Vulnerability & Data Breach Defense Playbook (2026 Public Edition)
 
-**Language / 語言：** **English** | [繁體中文](README.zh-Hant.md)
+**Language / 語言：** **English** | [繁體中文](README.zh-hk.md)
 
 **Maintained by:** HarbourShield Cyber Advisory (港盾網絡安全顧問) — Z-ONE HK COMPANY LIMITED  
 **Contact:** `cybersecurity@z-one.com.hk`  

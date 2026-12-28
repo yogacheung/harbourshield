@@ -116,7 +116,7 @@ python3 scripts/quick_security_audit.py --url https://example.com --domain examp
 ---
 
 ## 參考威脅通報
-- [2026 年 12 月最新網絡威脅情報簡報（繁體中文）](threat-intelligence/Latest_Cyber_Threats_Dec_2026.zh-Hant.md)
+- [2026 年 12 月最新網絡威脅情報簡報（繁體中文）](threat-intelligence/Latest_Cyber_Threats_Dec_2026.zh-hk.md)
 - [Latest Cyber Threats Intelligence Briefing — Dec 2026 (English)](threat-intelligence/Latest_Cyber_Threats_Dec_2026.md)
 
 ## 需要為機構度身訂造的深度防禦方案？

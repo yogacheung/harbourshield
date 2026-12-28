@@ -1,6 +1,6 @@
 # Latest Cyber Threats Intelligence Briefing — December 2026
 
-**Language / 語言：** **English** | [繁體中文](Latest_Cyber_Threats_Dec_2026.zh-Hant.md)
+**Language / 語言：** **English** | [繁體中文](Latest_Cyber_Threats_Dec_2026.zh-hk.md)
 
 **Prepared by:** 港盾網絡安全顧問 · HarbourShield Cyber Advisory (Z-ONE HK COMPANY LIMITED)  
 **Contact Email:** `cybersecurity@z-one.com.hk`  
